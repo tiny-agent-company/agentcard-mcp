@@ -20,7 +20,7 @@ let cachedToken: { value: string; expiresAt: number } | null = null;
 
 async function agentcardToken(): Promise<string> {
   if (cachedToken && Date.now() < cachedToken.expiresAt - 30_000) return cachedToken.value;
-  const res = await fetch(`${BASE}/api/v1/oauth/token`, {
+  const res = await fetch(`${BASE}/api/v2/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

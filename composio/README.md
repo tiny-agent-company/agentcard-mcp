@@ -10,13 +10,13 @@ There is an open customer request for this toolkit on the Composio board: https:
 
 OAuth 2.0 client credentials. No user redirect.
 
-- Token URL: `POST https://api.agentcard.sh/api/v1/oauth/token` (JSON or form-encoded)
+- Token URL: `POST https://api.agentcard.sh/api/v2/oauth/token` (JSON or form-encoded)
 - Body: `grant_type=client_credentials`, `client_id`, `client_secret`
 - Credentials come from the Agentcard dashboard: **Settings -> Developers -> Credentials**. The credential decides sandbox vs production; the base URL is always `https://api.agentcard.sh`. Sandbox never moves money.
 
 ## The public API surface (v2)
 
-The org-scoped public API is `/api/v2` (the token endpoint above is the one documented v1 path). Everything else under `/api/v1` is internal and returns `endpoint_retired`.
+The public API is `/api/v2` end to end, including the token endpoint. `/api/v1` paths are internal and return `endpoint_retired`.
 
 | Tool | Method + path | Notes |
 |------|---------------|-------|
