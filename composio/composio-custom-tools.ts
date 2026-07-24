@@ -1,11 +1,12 @@
 /**
  * Agentcard custom tools for Composio (in-process).
  *
- * Registers Agentcard's core actions as Composio custom tools so any agent
- * in your workspace can mint and manage one-time virtual cards.
+ * Registers Agentcard's public v2 API as Composio custom tools: credential
+ * introspection, user connect flow, and KYC. Per-user card operations ride
+ * the connected user's own Agentcard (remote MCP server), not the org API.
  *
- * Auth: OAuth 2.0 client credentials from your Agentcard dashboard
- * (Credentials page). Sandbox credentials never move real money.
+ * Auth: OAuth 2.0 client credentials from the Agentcard dashboard
+ * (Settings -> Developers -> Credentials). Sandbox never moves money.
  *
  * Usage:
  *   export AGENTCARD_CLIENT_ID=...
@@ -56,88 +57,78 @@ async function agentcard(method: string, path: string, body?: unknown) {
  */
 export const agentcardTools = [
   {
-    slug: 'AGENTCARD_GET_ORG',
-    name: 'Get Agentcard organization',
-    description: 'Introspect the connected Agentcard organization (name, mode, plan).',
+    slug: 'AGENTCARD_INTROSPECT',
+    name: 'Introspect credential',
+    description: 'Confirm the connection works. Returns the organization id, mode (sandbox or production), and test_mode.',
     inputParams: z.object({}),
-    execute: async () => agentcard('GET', '/api/v1/org'),
+    execute: async () => agentcard('GET', '/api/v2'),
   },
   {
-    slug: 'AGENTCARD_GET_WALLET',
-    name: 'Get wallet',
-    description: 'Get the organization wallet balance and state.',
-    inputParams: z.object({}),
-    execute: async () => agentcard('GET', '/api/v1/wallet'),
-  },
-  {
-    slug: 'AGENTCARD_CREATE_CARD',
-    name: 'Create one-time virtual card',
-    description:
-      'Mint a one-time virtual card with a hard spending cap. The card works once, at any merchant that accepts cards. Moves real money in production; use sandbox credentials to test.',
+    slug: 'AGENTCARD_CONNECT_START',
+    name: 'Start user connection',
+    description: 'Send a one-time sign-in code to a user by email or phone. Returns a connect_id used to verify the code.',
     inputParams: z.object({
-      amountCents: z
-        .number()
-        .int()
-        .min(100)
-        .describe('Spending cap in cents (2500 = $25.00). Minimum 100.'),
-      cardholderId: z.string().optional().describe('Cardholder the card belongs to'),
+      email: z.string().email().optional().describe('One of email or phone is required'),
+      phone: z.string().optional().describe('E.164, e.g. +15555550123'),
+      external_user_id: z.string().optional().describe('Your own id for this user'),
     }),
-    execute: async (input: { amountCents: number; cardholderId?: string }) =>
-      agentcard('POST', '/api/v1/cards', input),
+    execute: async (input: { email?: string; phone?: string; external_user_id?: string }) =>
+      agentcard('POST', '/api/v2/connect/start', input),
   },
   {
-    slug: 'AGENTCARD_LIST_CARDS',
-    name: 'List cards',
-    description: 'List cards for the organization.',
-    inputParams: z.object({}),
-    execute: async () => agentcard('GET', '/api/v1/cards'),
-  },
-  {
-    slug: 'AGENTCARD_GET_CARD',
-    name: 'Get card',
-    description: 'Get a card status and remaining balance by id.',
-    inputParams: z.object({ card_id: z.string() }),
-    execute: async ({ card_id }: { card_id: string }) => agentcard('GET', `/api/v1/cards/${card_id}`),
-  },
-  {
-    slug: 'AGENTCARD_GET_CARD_DETAILS',
-    name: 'Get card number and security code',
-    description:
-      'Reveal the full card number, expiry, and security code for checkout autofill. Treat the response as a secret: use it to fill a payment form, never log or store it.',
-    inputParams: z.object({ card_id: z.string() }),
-    execute: async ({ card_id }: { card_id: string }) => agentcard('GET', `/api/v1/cards/${card_id}/details`),
-  },
-  {
-    slug: 'AGENTCARD_CLOSE_CARD',
-    name: 'Close card',
-    description: 'Close a card and release unspent funds back to the wallet.',
-    inputParams: z.object({ card_id: z.string() }),
-    execute: async ({ card_id }: { card_id: string }) => agentcard('DELETE', `/api/v1/cards/${card_id}`),
-  },
-  {
-    slug: 'AGENTCARD_CREATE_CARDHOLDER',
-    name: 'Create cardholder',
-    description: 'Create a cardholder to issue cards for.',
+    slug: 'AGENTCARD_CONNECT_VERIFY',
+    name: 'Verify connection code',
+    description: 'Verify the code the user received. Returns the connected user and tokens for the connection.',
     inputParams: z.object({
-      firstName: z.string(),
-      lastName: z.string(),
-      dateOfBirth: z.string().describe('e.g. "1990-01-15"'),
-      email: z.string().email().optional().describe('Required if phoneNumber is not given'),
-      phoneNumber: z.string().optional().describe('Required if email is not given'),
+      connect_id: z.string(),
+      code: z.string(),
     }),
-    execute: async (input: {
-      firstName: string;
-      lastName: string;
-      dateOfBirth: string;
-      email?: string;
-      phoneNumber?: string;
-    }) => agentcard('POST', '/api/v1/cardholders', input),
+    execute: async (input: { connect_id: string; code: string }) => agentcard('POST', '/api/v2/connect/verify', input),
   },
   {
-    slug: 'AGENTCARD_LIST_CARDHOLDERS',
-    name: 'List cardholders',
-    description: 'List cardholders for the organization.',
-    inputParams: z.object({}),
-    execute: async () => agentcard('GET', '/api/v1/cardholders'),
+    slug: 'AGENTCARD_CONNECT_CONSENT',
+    name: 'Record consent',
+    description: 'Record the user acceptance of terms for the connection.',
+    inputParams: z.object({
+      user_id: z.string(),
+      terms_version: z.string().optional(),
+    }),
+    execute: async (input: { user_id: string; terms_version?: string }) =>
+      agentcard('POST', '/api/v2/connect/consent', input),
+  },
+  {
+    slug: 'AGENTCARD_CONNECT_REFRESH',
+    name: 'Refresh connection',
+    description: 'Refresh a user connection with its refresh_token.',
+    inputParams: z.object({ refresh_token: z.string() }),
+    execute: async (input: { refresh_token: string }) => agentcard('POST', '/api/v2/connect/refresh', input),
+  },
+  {
+    slug: 'AGENTCARD_KYC_SUBMIT_INFORMATION',
+    name: 'Submit KYC information',
+    description: 'Submit identity fields for a connected user. Treat all fields as sensitive; never log them.',
+    inputParams: z.object({
+      user_id: z.string(),
+      first_name: z.string().optional(),
+      last_name: z.string().optional(),
+      date_of_birth: z.string().optional().describe('e.g. "1990-01-15"'),
+      national_id_number: z.string().optional(),
+      phone_number: z.string().optional(),
+      address_line1: z.string().optional(),
+      address_line2: z.string().optional(),
+      address_city: z.string().optional(),
+      address_region: z.string().optional(),
+      address_postal_code: z.string().optional(),
+      address_country: z.string().optional(),
+    }),
+    execute: async (input: Record<string, string | undefined>) => agentcard('POST', '/api/v2/kyc/information', input),
+  },
+  {
+    slug: 'AGENTCARD_KYC_STATUS',
+    name: 'Get KYC status',
+    description: 'Get the verification status for a connected user.',
+    inputParams: z.object({ user_id: z.string() }),
+    execute: async ({ user_id }: { user_id: string }) =>
+      agentcard('GET', `/api/v2/kyc?user_id=${encodeURIComponent(user_id)}`),
   },
 ];

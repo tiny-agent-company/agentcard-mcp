@@ -10,33 +10,34 @@ There is an open customer request for this toolkit on the Composio board: https:
 
 OAuth 2.0 client credentials. No user redirect.
 
-- Token URL: `POST https://api.agentcard.sh/api/v1/oauth/token`
+- Token URL: `POST https://api.agentcard.sh/api/v1/oauth/token` (JSON or form-encoded)
 - Body: `grant_type=client_credentials`, `client_id`, `client_secret`
-- The credential decides sandbox vs production. The base URL is always `https://api.agentcard.sh`.
-- Credentials come from the Agentcard dashboard, Credentials page. Sandbox works without a subscription and never moves money.
+- Credentials come from the Agentcard dashboard: **Settings -> Developers -> Credentials**. The credential decides sandbox vs production; the base URL is always `https://api.agentcard.sh`. Sandbox never moves money.
 
-## Core endpoints (the toolkit surface)
+## The public API surface (v2)
+
+The org-scoped public API is `/api/v2` (the token endpoint above is the one documented v1 path). Everything else under `/api/v1` is internal and returns `endpoint_retired`.
 
 | Tool | Method + path | Notes |
 |------|---------------|-------|
-| `get_org` | `GET /api/v1/org` | Introspect the connected organization |
-| `get_wallet` | `GET /api/v1/wallet` | Balance and wallet state |
-| `list_wallet_transfers` | `GET /api/v1/wallet/transfers` | Funding and settlement history |
-| `create_card` | `POST /api/v1/cards` | Mint a one-time virtual card (amount cap, cardholder) |
-| `list_cards` | `GET /api/v1/cards` | |
-| `get_card` | `GET /api/v1/cards/{id}` | Status, remaining balance |
-| `get_card_details` | `GET /api/v1/cards/{id}/details` | Full card number and security code. Treat as secret; never log |
-| `close_card` | `DELETE /api/v1/cards/{id}` | Release unspent funds |
-| `create_cardholder` | `POST /api/v1/cardholders` | |
-| `list_cardholders` | `GET /api/v1/cardholders` | |
-| `get_cardholder` | `GET /api/v1/cardholders/{id}` | |
+| `introspect` | `GET /api/v2` | Returns `organization_id`, `mode`, `test_mode` |
+| `connect_start` | `POST /api/v2/connect/start` | Send a sign-in code to a user (`email` or `phone`, optional `external_user_id`) |
+| `connect_verify` | `POST /api/v2/connect/verify` | `connect_id` + `code` |
+| `connect_consent` | `POST /api/v2/connect/consent` | `user_id`, optional `terms_version` |
+| `connect_refresh` | `POST /api/v2/connect/refresh` | `refresh_token` |
+| `kyc_upload_front` | `POST /api/v2/kyc/documents/front` | ID image upload |
+| `kyc_upload_back` | `POST /api/v2/kyc/documents/back` | ID image upload |
+| `kyc_submit_information` | `POST /api/v2/kyc/information` | `user_id` + identity fields |
+| `kyc_status` | `GET /api/v2/kyc?user_id=...` | Verification status |
 
-Full request and response schemas: https://docs.agentcard.sh (OpenAPI for the connect and KYC flows: https://docs.agentcard.sh/openapi.json).
+Full request and response schemas: https://docs.agentcard.sh/openapi.json (live spec) and https://docs.agentcard.sh.
+
+How the pieces fit: the org API connects and verifies **users**; once a user is connected, their agent operates cards through the user-scoped surface (the remote MCP server at `https://mcp.agentcard.sh/mcp`, OAuth built in). So a Composio toolkit covers onboarding, consent, KYC, and credential introspection, and the per-user card actions ride the user's own Agentcard connection.
 
 ## Use it in a Composio workspace today
 
-`composio-custom-tools.ts` in this folder registers the core tools in-process with the Composio SDK. Paste, add your Agentcard client credentials, done.
+`composio-custom-tools.ts` in this folder registers the v2 tools in-process with the Composio SDK. Paste, add your Agentcard client credentials, done.
 
 ## Contact
 
-We are the vendor and will provide test credentials and support the native toolkit build: felipe@agentcard.sh
+We are the vendor and will provide sandbox test credentials and support the native toolkit build: felipe@agentcard.sh
