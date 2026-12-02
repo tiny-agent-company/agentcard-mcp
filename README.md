@@ -5,12 +5,12 @@
 <h1 align="center">Agentcard MCP Server</h1>
 
 <p align="center">
-  <strong>Virtual cards for AI agents.</strong><br />
-  Give your agent a card it can spend safely. One-time virtual cards with spend caps and human approvals.
+  <strong>Let agents buy anything online.</strong><br />
+  One MCP server to search, buy and track orders across millions of online stores, paid with the user's own card.
 </p>
 
 <p align="center">
-  <a href="https://docs.agentcard.sh"><img src="https://img.shields.io/badge/docs-agentcard.sh-111111" alt="Docs" /></a>
+  <a href="https://docs.agentcard.com/?utm_source=github&utm_medium=readme&utm_campaign=agentcard-mcp"><img src="https://img.shields.io/badge/docs-agentcard.com-111111" alt="Docs" /></a>
   <img src="https://img.shields.io/badge/transport-remote%20(streamable%20HTTP)-2563eb" alt="Remote MCP server" />
   <img src="https://img.shields.io/badge/auth-OAuth%202.0%20(auto)-16a34a" alt="OAuth 2.0" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License" /></a>
@@ -18,7 +18,9 @@
 
 ---
 
-Agentcard gives AI agents a safe way to pay for things. Users and companies fund a wallet, set spend caps and approval rules, and agents mint one-time virtual cards at checkout. Each card works once, at any merchant that accepts cards, so a leaked number is worthless and spend never exceeds the cap. Agents connect through a remote MCP server (OAuth 2.0 with dynamic client registration), a REST API with OAuth client credentials, or the `agent-cards` CLI. Built for agent developers: checkout detection, card autofill, transaction feeds, and human-in-the-loop approvals are all first-class tools.
+[Agentcard](https://agentcard.com/?utm_source=github&utm_medium=readme&utm_campaign=agentcard-mcp) lets an AI agent buy things for the person it works for. The agent asks for a product in plain words with the `buy` tool, and Agentcard finds it, builds the cart at the store and shows the total. The person approves each purchase with a passkey, Face ID or their voice, or sets a rule ahead of time for the purchases that need no tap. They save their own card once in the Agentcard Vault, and the agent never sees the number. Agents that need a card number of their own can issue one-time or multi-use virtual cards with spend limits.
+
+Agents connect through this remote MCP server, with OAuth sign-in and no keys to paste.
 
 ## Server
 
@@ -40,8 +42,7 @@ Pick your client. Every config points at the same URL and uses the same automati
 claude mcp add --transport http agentcard https://mcp.agentcard.sh/mcp
 ```
 
-The first time your agent calls a tool, Claude Code opens a browser to authorize. You can also run `npx agent-cards@latest setup-mcp`, which signs you in and wires the server up for you.
-
+The first time your agent calls a tool, Claude Code opens a browser to authorize. 
 ### Claude (desktop and web)
 
 Open **Settings → Connectors → Add custom connector**, then paste:
@@ -126,43 +127,42 @@ Point it at the remote server. Any client that supports remote MCP servers with 
 
 ## Tools
 
-A selection of what the server exposes. Descriptions are shortened; the live server carries the full set.
+A selection of what the server exposes. The live server lists every tool and its full description.
 
 | Tool | What it does |
 |------|--------------|
-| `create_card` | Mint a virtual card, funded from the wallet. |
-| `get_card_details` | Return card number, CVC, and expiry to fill a payment form. May require human approval. |
-| `fill_card` | Fill an existing card into the current checkout form via the Agentcard Pay browser extension. |
-| `close_card` | Permanently close a card. Irreversible, and safe to call twice. |
-| `fund_wallet` | Add funds to the wallet with Apple Pay or Google Pay. |
-| `check_balance` | Check a card's live available balance without exposing its credentials. |
-| `get_wallet` | Show the funding wallet and its balance. |
-| `list_transactions` | List a card's transactions: amount, merchant, status, timestamps. |
-| `detect_checkout` | Detect whether the current browser tab is a checkout page. |
-| `pay_checkout` | Create or reuse a card and auto-fill the checkout form. |
-| `buy` | Shop and check out in natural language across linked merchants. |
-| `approve_request` | Resolve a pending human-approval request (approve or deny). |
-| `start_kyc` | Run conversational identity verification when a card requires it. |
-| `whoami` | Show the authenticated account: email, plan, and status. |
+| `buy` | Search, compare and buy across millions of online stores in plain words, and track the order. |
+| `buy_list_merchants` | List the stores and services the agent can buy from. |
+| `buy_connect` | Link the user's account at a merchant that needs one, such as DoorDash. |
+| `create_card` | Save the user's own card in the Vault, or issue a virtual card. |
+| `list_cards` | List the user's saved and issued cards. |
+| `get_card_details` | Return an issued card's number, CVC and expiry to fill a payment form. |
+| `pause_card` / `resume_card` / `close_card` | Stop, restart or close a card. |
+| `save_preset` / `set_card_preset` | Set spending rules on a card. |
+| `approve_request` | Approve or deny a pending purchase. |
+| `list_transactions` | List a card's transactions. |
+| `get_balance` / `add_funds` | Read and top up the cash balance behind issued cards. |
+| `whoami` | Show the signed-in account. |
 
-Once connected, ask your agent to call `whoami` to confirm the connection, then `get_wallet` to see the funding wallet.
+Once connected, ask your agent to call `whoami` to check the connection, then ask it to buy something.
 
 ## How a purchase works
 
-1. The agent connects and authorizes over OAuth (once).
-2. It funds a wallet, or a company pre-funds one, with a spend cap.
-3. At checkout the agent mints a fresh virtual card for that purchase.
-4. The card authorizes once, within the cap, then closes.
+1. The agent connects and signs in with OAuth, once.
+2. The user saves their card in the Vault, once.
+3. The agent asks `buy` for a product, and Agentcard returns the store's cart and total.
+4. The user approves the total with a passkey, Face ID or voice, and Agentcard places the order.
 
-A stolen card number is worthless, and no single purchase can exceed the limit you set.
+The agent never handles the card number, and nothing is charged before the user approves.
 
 ## Links
 
-- Product: https://agentcard.sh
-- Docs: https://docs.agentcard.sh
-- Privacy: https://www.agentcard.sh/privacy
-- Terms: https://www.agentcard.sh/terms
-- Support: felipe@agentcard.sh
+- Product: https://agentcard.com/?utm_source=github&utm_medium=readme&utm_campaign=agentcard-mcp
+- Docs: https://docs.agentcard.com/?utm_source=github&utm_medium=readme&utm_campaign=agentcard-mcp
+- Agent skill: https://github.com/tiny-agent-company/agent-card-skill
+- Privacy: https://agentcard.com/privacy
+- Terms: https://agentcard.com/terms
+- Support: support@agentcard.com
 
 ## License
 
